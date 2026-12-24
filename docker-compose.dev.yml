@@ -1,0 +1,15 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+
+  whatsapp:
+    build:
+      context: ./services/whatsapp-bridge
+      dockerfile: Dockerfile

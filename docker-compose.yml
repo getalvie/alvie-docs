@@ -1,0 +1,256 @@
+# Every container uses "restart: always", so it comes back after a crash and when the
+# computer restarts. Podman only brings back "always" containers at start-up, not
+# "unless-stopped" ones; "docker compose down" still stops the app for good.
+#
+# Each container keeps at most three 10 MB log files. Without a cap Docker keeps
+# every line forever, which slowly fills a small disk or SD card.
+#
+# "no-new-privileges" stops anything in a container gaining rights it did not start
+# with. Docker from the Snap Store refuses to start any container that sets it (its
+# own AppArmor confinement forbids it), so there setup.sh tests for that and sets
+# NO_NEW_PRIVILEGES=false in .env. Everywhere else it stays on.
+x-logging: &logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  api:
+    image: ${IMAGE_REGISTRY:-ghcr.io/getalvie}/${BRAND_SLUG:-alvie}-api:${IMAGE_TAG:-latest}
+    restart: always
+    logging: *logs
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      DATA_DIR: /data
+      TZ: ${TZ:-UTC}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      SECRET_KEY: ${SECRET_KEY:-}
+      BOOTSTRAP_CODE: ${BOOTSTRAP_CODE:-}
+      AUTH_MODE: ${AUTH_MODE:-native}
+      TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-127.0.0.1/32,::1/128}
+      TAILSCALE_ALLOWED_USERS: ${TAILSCALE_ALLOWED_USERS:-}
+      # Shown in Settings so you can see where your notes live on this computer.
+      VAULT_HOST_PATH: ${VAULT_PATH:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+      OIDC_SCOPES: ${OIDC_SCOPES:-openid email profile}
+      OIDC_PROVIDER_NAME: ${OIDC_PROVIDER_NAME:-}
+      OIDC_ALLOWED_EMAILS: ${OIDC_ALLOWED_EMAILS:-}
+      OIDC_ALLOWED_SUBJECTS: ${OIDC_ALLOWED_SUBJECTS:-}
+      OIDC_REQUIRE_VERIFIED_EMAIL: ${OIDC_REQUIRE_VERIFIED_EMAIL:-true}
+      OIDC_DISABLE_PASSWORD_LOGIN: ${OIDC_DISABLE_PASSWORD_LOGIN:-false}
+      CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
+      CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
+      LLM_DAILY_BUDGET_USD: ${LLM_DAILY_BUDGET_USD:-1.50}
+      LLM_CRON_DAILY_BUDGET_USD: ${LLM_CRON_DAILY_BUDGET_USD:-0.25}
+      ALLOW_CUSTOM_MODULES: ${ALLOW_CUSTOM_MODULES:-false}
+      AUTO_BACKUP_KEEP: ${AUTO_BACKUP_KEEP:-3}
+      VOICE_ADDON_URL: ${VOICE_ADDON_URL:-}
+      VOICE_STT_MODEL: ${VOICE_STT_MODEL:-}
+      VOICE_TTS_MODEL: ${VOICE_TTS_MODEL:-}
+      # Docker watchdog (optional, a security risk: read docs/reference/docker-watchdog.md
+      # first). Set to http://docker-proxy:2375 and start with --profile watchdog.
+      DOCKER_WATCHDOG_URL: ${DOCKER_WATCHDOG_URL:-}
+    volumes:
+      - ${DATA_DIR:-./data}:/data
+      - companion_db:/data/db
+      # Your notes folder. Point VAULT_PATH at an existing Obsidian or Logseq
+      # vault to use it directly; journal entries are written into it too.
+      - ${VAULT_PATH:-${DATA_DIR:-./data}/vault}:/data/vault
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - default
+      # Only the api container can reach the watchdog's Docker proxy.
+      - watchdog
+    expose:
+      - "8766"
+    security_opt:
+      - "no-new-privileges:${NO_NEW_PRIVILEGES:-true}"
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8766/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  web:
+    image: ${IMAGE_REGISTRY:-ghcr.io/getalvie}/${BRAND_SLUG:-alvie}-web:${IMAGE_TAG:-latest}
+    restart: always
+    logging: *logs
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      INTERNAL_API_URL: http://api:8766
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      AUTH_MODE: ${AUTH_MODE:-native}
+      TRUST_FORWARDED_HEADERS: ${TRUST_FORWARDED_HEADERS:-false}
+      DATA_DIR: /data
+    volumes:
+      # Only the theme stylesheet. The rest of config/ (the master key and the
+      # bootstrap code) stays in the api container; the web container never needs it.
+      - ${DATA_DIR:-./data}/config/themes:/data/config/themes:ro
+    ports:
+      - "${BIND_HOST:-127.0.0.1}:${WEB_PORT:-3000}:3000"
+    security_opt:
+      - "no-new-privileges:${NO_NEW_PRIVILEGES:-true}"
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  tailscale:
+    # Pin a release (or a digest) in .env for reproducible upgrades.
+    image: ${TAILSCALE_IMAGE:-tailscale/tailscale:stable}
+    profiles: ["tailscale"]
+    restart: always
+    logging: *logs
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: ${TS_HOSTNAME:-alvie}
+      TS_STATE_DIR: /var/lib/tailscale
+      # Serves Alvie over HTTPS on your tailnet only (never Funnel).
+      TS_SERVE_CONFIG: /config/serve.json
+      # Headscale: TS_EXTRA_ARGS=--login-server=https://headscale.example.com
+      TS_EXTRA_ARGS: ${TS_EXTRA_ARGS:-}
+      # Userspace networking needs no extra kernel capabilities.
+      TS_USERSPACE: "true"
+    volumes:
+      - tailscale_state:/var/lib/tailscale
+      - ./deploy/tailscale:/config:ro
+    network_mode: "service:web"
+    security_opt:
+      - "no-new-privileges:${NO_NEW_PRIVILEGES:-true}"
+    cap_drop:
+      - ALL
+
+  cloudflared:
+    image: ${CLOUDFLARED_IMAGE:-cloudflare/cloudflared:latest}
+    profiles: ["cloudflare"]
+    restart: always
+    logging: *logs
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    security_opt:
+      - "no-new-privileges:${NO_NEW_PRIVILEGES:-true}"
+    cap_drop:
+      - ALL
+    read_only: true
+
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2-alpine}
+    profiles: ["caddy"]
+    restart: always
+    logging: *logs
+    depends_on:
+      - web
+    environment:
+      CADDY_SITE: ${CADDY_SITE:-localhost}
+      CADDY_TLS: ${CADDY_TLS:-internal}
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt:
+      - "no-new-privileges:${NO_NEW_PRIVILEGES:-true}"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+
+  whatsapp:
+    image: ${IMAGE_REGISTRY:-ghcr.io/getalvie}/${BRAND_SLUG:-alvie}-whatsapp:${IMAGE_TAG:-latest}
+    profiles: ["whatsapp"]
+    restart: always
+    logging: *logs
+    environment:
+      PORT: "3005"
+      WHATSAPP_BRIDGE_TOKEN: ${WHATSAPP_BRIDGE_TOKEN:-}
+      WHATSAPP_ALLOWED_NUMBERS: ${WHATSAPP_ALLOWED_NUMBERS:-}
+      INBOUND_WEBHOOK_URL: http://api:8766/api/webhooks/whatsapp-bridge
+      # No INTERNAL_API_TOKEN here: the bridge callback is authenticated by
+      # WHATSAPP_BRIDGE_TOKEN alone, so a compromised bridge cannot call the API.
+      WHATSAPP_AUTH_DIR: /data/auth_info_baileys
+    volumes:
+      - whatsapp_auth:/data/auth_info_baileys
+    expose:
+      - "3005"
+    security_opt:
+      - "no-new-privileges:${NO_NEW_PRIVILEGES:-true}"
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  voice:
+    image: ${VOICE_IMAGE:-ghcr.io/speaches-ai/speaches:latest-cpu}
+    profiles: ["voice"]
+    restart: always
+    logging: *logs
+    volumes:
+      - voice_models:/home/ubuntu/.cache/huggingface
+    expose:
+      - "8000"
+    security_opt:
+      - "no-new-privileges:${NO_NEW_PRIVILEGES:-true}"
+    cap_drop:
+      - ALL
+
+  docker-proxy:
+    # Docker watchdog (optional). SECURITY RISK: this container reads the Docker
+    # socket, which controls every container on this computer. It only passes on
+    # requests that read container lists, details and logs (no starting,
+    # stopping or changing anything), and only the api container can reach it.
+    # Container details include other containers' settings, which can hold
+    # passwords. Read docs/reference/docker-watchdog.md before turning it on.
+    image: ${DOCKER_PROXY_IMAGE:-tecnativa/docker-socket-proxy:0.3.0}
+    profiles: ["watchdog"]
+    restart: always
+    logging: *logs
+    environment:
+      CONTAINERS: "1"
+      POST: "0"
+      INFO: "0"
+      IMAGES: "0"
+      NETWORKS: "0"
+      VOLUMES: "0"
+      EXEC: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - watchdog
+    security_opt:
+      - "no-new-privileges:${NO_NEW_PRIVILEGES:-true}"
+    # Not read_only: the proxy writes its own configuration when it starts.
+
+networks:
+  default:
+  watchdog:
+    internal: true
+
+volumes:
+  companion_db:
+  tailscale_state:
+  caddy_data:
+  caddy_config:
+  whatsapp_auth:
+  voice_models:

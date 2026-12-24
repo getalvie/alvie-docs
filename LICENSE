@@ -1,0 +1,90 @@
+Alvie Personal Software Licence (v1.1)
+
+Copyright (c) 2026 Tom Inniss trading as Alvie. All rights reserved.
+
+Alvie is paid, source-available software. You get the complete source code so
+you can read, run, audit and change it on your own hardware. This licence sets
+out what a purchase lets you do.
+
+1. Editions
+   (a) Personal (including the Launch price): one person may install and run
+       any number of Alvie instances for their own use.
+   (b) Household: up to six people who live in the same household may each
+       install and run their own Alvie instances for their own use.
+   Each instance has a single owner account. Running one instance for several
+   people is not supported.
+
+2. What you may do
+   With a valid purchase you receive a perpetual, non-exclusive,
+   non-transferable licence to:
+   (a) download, install and run the software on hardware you control (for
+       example a home server, NAS, Raspberry Pi or a private virtual server);
+   (b) read, audit and modify the source code for that use; and
+   (c) make backups and copies needed for that use.
+
+3. Updates
+   Your purchase covers the version you download and any later v1.x releases
+   the licensor publishes. Alvie is built for the licensor's own setup and
+   updates are shared as they are made, so no particular update, feature or
+   timetable is promised. Versions you already hold remain licensed to you
+   forever.
+
+4. What you may not do
+   You may not:
+   (a) redistribute, publish, sell, sublicense, rent or share the software or
+       its source code, in whole or in substantial part, including as a
+       public repository, template or competing product;
+   (b) operate the software as a hosted or managed service for anyone outside
+       the people covered by your edition;
+   (c) remove or alter copyright notices or this licence; or
+   (d) distribute a renamed or rebranded copy of the software. You may rename
+       and restyle your own instances (for example through brand.config.json)
+       for the people covered by your edition.
+
+5. Your own modules and extensions
+   (a) Modules, themes, MCP servers, scripts and other extensions that you
+       write yourself are yours. You may keep them private, share them, publish
+       them or sell them, under any licence you choose.
+   (b) An extension you distribute must not contain the software or
+       substantial parts of it. It may depend on the software, use its public
+       interfaces (such as the module registry, HTTP API and MCP endpoint) and
+       quote short excerpts needed to do so. Anyone who uses it needs their own
+       licence for the software.
+   (c) You may share changes to the software itself as patches with other
+       licence holders, provided the patches do not contain substantial parts
+       of the software.
+
+6. Setting it up for someone else
+   You may install, configure and maintain the software on someone else's
+   behalf, including for a fee, on hardware they control, provided they hold
+   their own licence (or are covered by your Household edition). You may not
+   supply them with the software yourself; they obtain it with their purchase.
+
+7. Third-party components
+   The software uses third-party open-source components. Each keeps its own
+   licence, which applies to that component and is included with it. Nothing
+   in this licence restricts rights those licences give you.
+
+8. Support
+   Support is best-effort, by email. There is no service level agreement.
+   See SUPPORT.md for what is and is not included, and for refunds.
+
+9. Ending this licence
+   This licence ends automatically if you break its terms. You must then stop
+   using and delete the software. Sections 5(a), 7, 10 and 11 survive.
+
+10. Warranty
+   Apart from the rights you have by law, the software is provided without
+   any other warranty, express or implied. If you buy as a consumer, the law
+   gives you rights if digital content is faulty or not as described, and
+   nothing in this licence limits them (see section 12).
+
+11. Limitation of liability
+   TO THE EXTENT PERMITTED BY LAW, IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+   HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+   ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+   CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+12. Your statutory rights
+   Nothing in this licence limits or excludes any right you have as a
+   consumer that cannot be limited or excluded by law.
